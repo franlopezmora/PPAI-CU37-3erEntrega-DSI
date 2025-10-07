@@ -1,9 +1,11 @@
 import React from 'react'
+import Login from './Login'
 
 type Orden = { numeroOrden: string; estacion: string; idSismografo: string; fechaFinalizacion: string }
 type MotivoTipo = { idTipo: number; descripcion: string }
 
 export default function App() {
+  const [token, setToken] = React.useState<string | null>(null)
   const [cargando, setCargando] = React.useState(true)
   const [ordenes, setOrdenes] = React.useState<Orden[]>([])
   const [motivos, setMotivos] = React.useState<MotivoTipo[]>([])
@@ -18,8 +20,8 @@ export default function App() {
     async function cargar() {
       try {
         const [o, m] = await Promise.all([
-          fetch('/api/ordenes/eligibles').then(r => r.json()),
-          fetch('/api/motivos').then(r => r.json())
+          fetch('/api/ordenes/eligibles', { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then(r => r.json()),
+          fetch('/api/motivos', { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then(r => r.json())
         ])
         setOrdenes(o)
         setMotivos(m)
@@ -29,8 +31,9 @@ export default function App() {
         setCargando(false)
       }
     }
-    cargar()
-  }, [])
+    if (token) cargar()
+    else setCargando(false)
+  }, [token])
 
   function agregarMotivo() {
     if (motivoId === '' || !motivoComentario.trim()) return
@@ -46,11 +49,11 @@ export default function App() {
     if (motivosElegidos.length === 0) { setResultado('Agregue al menos un motivo'); return }
     const numero = parseInt(seleccion, 10)
     const body = { observacion, motivos: motivosElegidos }
-    const resp = await fetch(`/api/ordenes/${numero}/cerrar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const resp = await fetch(`/api/ordenes/${numero}/cerrar`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
     if (resp.ok) {
       setResultado('Orden cerrada con éxito')
       // refrescar listado
-      const o = await fetch('/api/ordenes/eligibles').then(r => r.json())
+      const o = await fetch('/api/ordenes/eligibles', { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then(r => r.json())
       setOrdenes(o)
       setSeleccion('')
       setObservacion('')
@@ -59,6 +62,8 @@ export default function App() {
       setResultado('No se pudo cerrar la orden')
     }
   }
+
+  if (!token) return <Login onLogged={t => setToken(t)} />
 
   if (cargando) return (
     <div className="min-h-dvh grid place-items-center bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-950">
