@@ -84,15 +84,15 @@ public class CerrarOrdenService {
 
     public List<MotivoTipo> listarTiposMotivo() { return new ArrayList<>(tiposMotivo); }
 
-    public boolean cerrarOrden(int numeroOrden, String observacion, List<Map<String, Object>> motivosEntrada) {
+    public Map<String, Object> cerrarOrden(int numeroOrden, String observacion, List<Map<String, Object>> motivosEntrada, boolean notificarMail, boolean notificarCCRS) {
         OrdenDeInspeccion orden = ordenes.stream().filter(o -> o.getNumeroOrden() == numeroOrden).findFirst().orElse(null);
-        if (orden == null) return false;
-        if (observacion == null || observacion.trim().isEmpty()) return false;
-        if (motivosEntrada == null || motivosEntrada.isEmpty()) return false;
+        if (orden == null) return Map.of("success", false, "error", "Orden no encontrada");
+        if (observacion == null || observacion.trim().isEmpty()) return Map.of("success", false, "error", "Observación requerida");
+        if (motivosEntrada == null || motivosEntrada.isEmpty()) return Map.of("success", false, "error", "Motivos requeridos");
 
         Estado estadoCerrado = estados.stream().filter(e -> e.esAmbitoOrden() && e.esCerrado()).findFirst().orElse(null);
         Estado estadoFDS = estados.stream().filter(e -> e.esAmbitoSismografo() && e.esFueraDeServicio()).findFirst().orElse(null);
-        if (estadoCerrado == null || estadoFDS == null) return false;
+        if (estadoCerrado == null || estadoFDS == null) return Map.of("success", false, "error", "Estados no encontrados");
 
         LocalDateTime ahora = LocalDateTime.now();
         orden.registrarCierreOrden(ahora, observacion, estadoCerrado);
@@ -105,8 +105,82 @@ public class CerrarOrdenService {
             if (tipo != null) motivos.add(new AbstractMap.SimpleEntry<>(comentario, tipo));
         }
 
-        orden.ponerSismografoFueraDeServicio(ahora, motivos, estadoFDS, sismografos);
-        return true;
+        String resultadoSismografo = orden.ponerSismografoFueraDeServicio(ahora, motivos, estadoFDS, sismografos);
+        
+        // Preparar información para notificaciones
+        Map<String, Object> notificacionInfo = Map.of(
+            "numeroOrden", orden.getNumeroOrden(),
+            "estacion", orden.getEstacionSismologica().getNombreEstacion(),
+            "sismografo", obtenerIdSismografo(orden),
+            "estado", estadoFDS.getNombreEstado(),
+            "fechaHora", ahora,
+            "motivos", motivos.stream().map(m -> Map.of(
+                "descripcion", m.getValue().getDescripcion(),
+                "comentario", m.getKey()
+            )).collect(Collectors.toList()),
+            "empleado", Map.of(
+                "nombre", orden.getEmpleado().getNombre(),
+                "apellido", orden.getEmpleado().getApellido(),
+                "mail", orden.getEmpleado().getMail()
+            ),
+            "notificarMail", notificarMail,
+            "notificarCCRS", notificarCCRS
+        );
+        
+        return Map.of("success", true, "notificacion", notificacionInfo);
+    }
+    
+    private void procesarNotificaciones(OrdenDeInspeccion orden, List<AbstractMap.SimpleEntry<String, MotivoTipo>> motivos, 
+                                       Estado estadoFueraServicio, LocalDateTime fechaHora, 
+                                       boolean notificarMail, boolean notificarCCRS) {
+        if (notificarMail) {
+            enviarNotificacionMail(orden, motivos, estadoFueraServicio, fechaHora);
+        }
+        
+        if (notificarCCRS) {
+            enviarNotificacionCCRS(orden, motivos, estadoFueraServicio, fechaHora);
+        }
+    }
+    
+    private void enviarNotificacionMail(OrdenDeInspeccion orden, List<AbstractMap.SimpleEntry<String, MotivoTipo>> motivos, 
+                                       Estado estadoFueraServicio, LocalDateTime fechaHora) {
+        // Simulación de envío de email - en un sistema real aquí se enviaría un email
+        System.out.println("=== NOTIFICACIÓN POR MAIL ===");
+        System.out.println("Para: " + orden.getEmpleado().getMail());
+        System.out.println("Asunto: Orden de Inspección #" + orden.getNumeroOrden() + " - Cerrada");
+        System.out.println("Mensaje: La orden de inspección #" + orden.getNumeroOrden() + 
+                          " ha sido cerrada exitosamente.");
+        System.out.println("Estación: " + orden.getEstacionSismologica().getNombreEstacion());
+        System.out.println("Sismógrafo: " + obtenerIdSismografo(orden));
+        System.out.println("Estado: " + estadoFueraServicio.getNombreEstado());
+        System.out.println("Fecha y hora: " + fechaHora);
+        System.out.println("Motivos:");
+        for (var motivo : motivos) {
+            System.out.println("  - " + motivo.getValue().getDescripcion() + ": " + motivo.getKey());
+        }
+        System.out.println("===============================");
+    }
+    
+    private void enviarNotificacionCCRS(OrdenDeInspeccion orden, List<AbstractMap.SimpleEntry<String, MotivoTipo>> motivos, 
+                                       Estado estadoFueraServicio, LocalDateTime fechaHora) {
+        // Simulación de notificación a pantalla CCRS - en un sistema real aquí se enviaría a la pantalla
+        System.out.println("=== NOTIFICACIÓN PANTALLA CCRS ===");
+        System.out.println("Sistema: Centro de Control de Red Sismológica");
+        System.out.println("Orden: #" + orden.getNumeroOrden() + " cerrada");
+        System.out.println("Estación: " + orden.getEstacionSismologica().getNombreEstacion());
+        System.out.println("Sismógrafo: " + obtenerIdSismografo(orden));
+        System.out.println("Estado: " + estadoFueraServicio.getNombreEstado());
+        System.out.println("Responsable: " + orden.getEmpleado().getNombre() + " " + orden.getEmpleado().getApellido());
+        System.out.println("Fecha y hora: " + fechaHora);
+        System.out.println("Motivos:");
+        for (var motivo : motivos) {
+            System.out.println("  - " + motivo.getValue().getDescripcion() + ": " + motivo.getKey());
+        }
+        System.out.println("===================================");
+    }
+    
+    private String obtenerIdSismografo(OrdenDeInspeccion orden) {
+        return orden.getEstacionSismologica().buscarIdSismografo(sismografos);
     }
 }
 

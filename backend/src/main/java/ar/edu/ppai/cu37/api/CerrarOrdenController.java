@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api")
@@ -35,9 +34,12 @@ public class CerrarOrdenController {
                 motivos.add(map);
             }
         }
-        boolean ok = service.cerrarOrden(numero, request.getObservacion(), motivos);
-        if (!ok) return ResponseEntity.badRequest().body(java.util.Map.of("ok", false));
-        return ResponseEntity.ok(java.util.Map.of("ok", true));
+        java.util.Map<String, Object> resultado = service.cerrarOrden(numero, request.getObservacion(), motivos, 
+                                       request.isNotificarMail(), request.isNotificarCCRS());
+        if (!(Boolean) resultado.get("success")) {
+            return ResponseEntity.badRequest().body(resultado);
+        }
+        return ResponseEntity.ok(resultado);
     }
 }
 

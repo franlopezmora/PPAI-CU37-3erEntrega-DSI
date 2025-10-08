@@ -38,10 +38,14 @@ public class OrdenDeInspeccion {
 
     public int getNumeroOrden() { return numeroOrden; }
     public void setNumeroOrden(int numeroOrden) { this.numeroOrden = numeroOrden; }
+    public LocalDateTime getFechaHoraFinalizacion() { return fechaHoraFinalizacion; }
     public void setFechaHoraInicio(LocalDateTime fechaHoraInicio) { this.fechaHoraInicio = fechaHoraInicio; }
     public void setFechaHoraFinalizacion(LocalDateTime fechaHoraFinalizacion) { this.fechaHoraFinalizacion = fechaHoraFinalizacion; }
+    public Estado getEstado() { return estado; }
     public void setEstado(Estado estado) { this.estado = estado; }
+    public Empleado getEmpleado() { return empleado; }
     public void setEmpleado(Empleado empleado) { this.empleado = empleado; }
+    public EstacionSismologica getEstacionSismologica() { return estacionSismologica; }
     public void setEstacionSismologica(EstacionSismologica estacionSismologica) { this.estacionSismologica = estacionSismologica; }
 }
 
